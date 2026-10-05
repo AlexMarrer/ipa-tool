@@ -65,7 +65,7 @@ describe('ipa journal mit Claude (Paket 07)', () => {
       runId: run.runId,
       generatedAt: '2026-10-14T18:00:00+02:00',
       mode: 'ai',
-      provenance: { promptVersion: 'journal@1', outputSchemaVersion: 'journal-output@1', cliVersion: '9.9.9', models: ['claude-fake-model'], runDir: `journal/runs/${run.runId}` },
+      provenance: { promptVersion: 'journal@2', outputSchemaVersion: 'journal-output@1', cliVersion: '9.9.9', models: ['claude-fake-model'], runDir: `journal/runs/${run.runId}` },
     });
     const shown = [...new Set(bracketRefs(markdown))].sort();
     expect(shown.length).toBeGreaterThan(0);
@@ -91,7 +91,7 @@ describe('ipa journal mit Claude (Paket 07)', () => {
     expect(await readFile(`${runDir}/prompt.md`, 'utf8')).toBe(await readFile(JOURNAL_PROMPT_PATH, 'utf8'));
     expect(await outcomeOfRun(env.workspace, run.runId)).toMatchObject({ snapshotId: null, runId: run.runId, attempt: 1, outcome: 'success', errorCode: null });
     const input = await journalInputOf(env, run.runId);
-    expect(input).toMatchObject({ purpose: 'journal', promptVersion: 'journal@1', day: DAY, timezone: 'Europe/Zurich' });
+    expect(input).toMatchObject({ purpose: 'journal', promptVersion: 'journal@2', day: DAY, timezone: 'Europe/Zurich' });
     expect(input.analyses.map((entry) => [entry.snapshotId, entry.dayAttribution, entry.derived === null])).toEqual([['S000002', 'day', false]]);
     expect(input.analyses[0]?.derived?.implemented[0]?.evidence).toEqual([deltaRef]);
 
@@ -101,7 +101,7 @@ describe('ipa journal mit Claude (Paket 07)', () => {
       expect.objectContaining({
         runId: run.runId,
         subjectId: DAY,
-        promptVersion: 'journal@1',
+        promptVersion: 'journal@2',
         outputSchemaVersion: 'journal-output@1',
         outcome: 'success',
         inputSha256: run.modelCalls[0]?.stdinSha256,

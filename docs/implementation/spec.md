@@ -469,7 +469,7 @@ Die Felder erscheinen in der Reihenfolge der Tabelle. Ungültige Zeilen in `runs
   "testReports": [],
   "claude": {
     "command": ["claude"],
-    "model": null,
+    "model": "claude-sonnet-5-5",
     "timeoutSeconds": 600,
     "maxTurns": 5,
     "maxAttemptsPerSnapshot": 3,
@@ -495,7 +495,7 @@ Die Felder erscheinen in der Reihenfolge der Tabelle. Ungültige Zeilen in `runs
 - `secrets.disabledDetectors` enthält Detektornamen aus §14.4.
 - `context.files` und `testReports[].path` sind relativ zur Repository-Wurzel oder absolut. Einträge in `testReports` haben die Form `{ "path": "...", "label": "..." }`.
 - `claude.command` ist ein Array aus Programm und festen Vorargumenten. Es wird gebraucht, wenn `claude` keine direkt startbare `.exe` ist (A-05), und für Tests mit der Fake-CLI.
-- `claude.model: null` bedeutet, dass `--model` nicht übergeben wird.
+- `claude.model` ist der Wert für `--model`. `ipa init` schreibt `claude-sonnet-5-5`. `null` bedeutet, dass `--model` nicht übergeben wird und Claude Code sein eigenes Standardmodell wählt (bei Claude Code 2.1.114 Opus). Eine bestehende Konfiguration behält ihren Wert (§18).
 - `claude.allowPaidUsage` ist ein Boolean, Standard `false`. Nur `true` erlaubt API-Schlüssel und externe Anbieter (D-25, §13.1). Fehlt das Feld, etwa in einer vor dem 30.09.2026 angelegten Konfiguration, gilt `false`.
 - Zeiten in `schedule` haben das Format `HH:MM`. Es MUSS `windowStart < windowEnd` gelten.
 - Die Standard-Ausschlüsse sind Vorschläge. `init` schreibt sie in die Konfiguration, danach dürfen sie vollständig angepasst werden. Das Tool enthält keine fest eingebauten Annahmen über Sprache, Framework oder Verzeichnisstruktur des Projekts.
@@ -1307,7 +1307,7 @@ Restrisiken:
 ### 13.5 Prompts
 
 - `prompts/analyze-work.md` hat `promptVersion: "analyze-work@1"` und enthält mindestens alle Regeln aus Konzept §10 sinngemäss sowie die Regeln aus §15.
-- `prompts/journal.md` hat `promptVersion: "journal@1"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
+- `prompts/journal.md` hat `promptVersion: "journal@2"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
 - Jeder Versuch kopiert den verwendeten Prompt und das Ausgabeschema in seinen Ordner.
 
 ---
@@ -1579,3 +1579,4 @@ Die Einträge entstehen während der Umsetzung. Jeder Eintrag nennt Datum, Paket
 | 2026-09-30 | 08 | Randfälle der Konfiguration: Leere `schedule.workdays` sind nach dem Schema gültig; `claude.timeoutSeconds` kann die Reserve von 10 Minuten im `ExecutionTimeLimit` übersteigen. | Ohne Arbeitstage liegt `capture --scheduled` immer ausserhalb, und `schedule` endet mit Exit-Code 2, weil eine Vorlage ohne Trigger nutzlos wäre. Ein `timeoutSeconds` über 600 s ergibt bei `--os windows` eine Warnung; die Reserve bleibt 10 Minuten wie in Paket 08 §4. Ein Zusatzlauf vor `windowStart` wird wie einer nach `windowEnd` gemeldet. | Paket 08 §4, §6 |
 | 2026-09-30 | 08 | Abnahme (AK-08-08): Die Live-Abnahme braucht rund zehn Modellaufrufe; nach der Benutzerentscheidung oben führt der Benutzer sie aus. | `test/helpers/acceptance.ts` enthält das Szenario aller vierzehn Fälle an einem künstlichen Repository mit Arbeitsbereich `.ipa` im Repository. `test/acceptance/acceptance.test.ts` führt es in `npm test` mit der Fake-CLI aus (am 30.09.2026 bestanden), `test/live/acceptance.live.ts` mit dem installierten Claude Code und legt Bericht und Arbeitsbereich ab. Die Fälle „Änderungen während der Aufnahme“ und „Abbruch vor Cursor-Update“ verwenden die Test-Hooks aus §10 im Testprozess; die „ungültige KI-Antwort“ deckt AK-06-05 mit der Fake-CLI ab, live wird ein Timeout geprüft. Ergebnisse im Abnahmeprotokoll `docs/abnahme/v1-abnahmeprotokoll.md`. | §16.2, §17; Paket 08 §4, §8 |
 | 2026-09-30 | 08 | In §13.1, im README und in zwei Einträgen dieses Protokolls fehlten in Windows-Pfaden die Backslashes (etwa `C:Program FilesClaudeCode`). `test/cli/main.test.ts` verwendete `schedule` als Beispiel eines unbekannten Befehls. | §13.1 und README korrigiert; die Protokolleinträge bleiben als Verlauf unverändert. `main.test.ts` prüft den unbekannten Befehl jetzt mit `decision` (in V1 ausgeschlossen, §1.3) und erwartet `schedule` in der Hilfe. | §13.1; README |
+| 2026-10-05 | 07 | Beim ersten Journal mit echtem Claude zitierte `done[15]` nur eine Notiz vom Typ `decision` und wurde nach R-06 abgelehnt; das Journal macht pro Lauf einen Versuch, deshalb entstand kein Entwurf. Die Fehlermeldung nannte nur die Position. Ausserdem wählte `ipa init` kein Modell (`claude.model: null`, bei Claude Code 2.1.114 Opus). | `prompts/journal.md` (`journal@2`) nennt `decision`-, `plan`- und `insight`-Notizen ausdrücklich als nicht ausreichend für `done`. Die Meldung zu R-06 nennt die zitierten Belege mit Art (Notiztyp, Belegart, „ohne Inhalt“). Kein zweiter Versuch, R-06 unverändert. `ipa init` schreibt `claude.model: "claude-sonnet-5-5"`; bestehende Konfigurationen und `null` bleiben gültig. | §9.2, §13.5, §15 |

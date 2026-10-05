@@ -78,7 +78,7 @@ export function fixedJournalInput(): JournalInput {
   return {
     schemaVersion: 1,
     purpose: 'journal',
-    promptVersion: 'journal@1',
+    promptVersion: 'journal@2',
     day: DAY,
     timezone: 'Europe/Zurich',
     analyses: [
@@ -225,7 +225,7 @@ export const AI_CONTENT = (journal: JournalOutput = validJournalOutput()): Recor
   mode: 'ai',
   journal,
   provenance: {
-    promptVersion: 'journal@1',
+    promptVersion: 'journal@2',
     outputSchemaVersion: 'journal-output@1',
     cliVersion: '2.1.201',
     models: ['claude-fake-model'],

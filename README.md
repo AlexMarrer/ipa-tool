@@ -474,7 +474,7 @@ Frühere Journal-Entwürfe und `journal/final/` liest das Tool nie. Zitierbar si
 
 ### Prüfung der Antwort
 
-Claude erhält die Eingabe über stdin wie bei der Analyse, mit dem Prompt `prompts/journal.md` (Version `journal@1`). Das Tool übernimmt nur eine Antwort, die dem Schema `schemas/journal-output.schema.json` entspricht und diese Regeln erfüllt:
+Claude erhält die Eingabe über stdin wie bei der Analyse, mit dem Prompt `prompts/journal.md` (Version `journal@2`). Das Tool übernimmt nur eine Antwort, die dem Schema `schemas/journal-output.schema.json` entspricht und diese Regeln erfüllt:
 
 | Regel | Inhalt |
 | --- | --- |
@@ -801,10 +801,11 @@ Claude Code analysiert neue Snapshots (siehe [Analyse und Work-Logs](#analyse-un
   --strict-mcp-config --permission-mode dontAsk --disable-slash-commands --no-session-persistence
   --max-turns <claude.maxTurns> --append-system-prompt-file <prompt.md im leeren Ordner>
   [--setting-sources project,local]   nur nach bestandener Live-Prüfung damit
-  [--model <claude.model>]            nur mit konfiguriertem Modell
+  [--model <claude.model>]            Standard claude-sonnet-5-5; entfällt bei null
   [--safe-mode]                       nur wenn ipa doctor die Option findet
   ```
 
+- verwendet das Modell aus `claude.model` in `config.json`. Neue Arbeitsbereiche erhalten `claude-sonnet-5-5`; bei `null` wählt Claude Code sein Standardmodell (Opus bei Version 2.1.114). Bestehende Arbeitsbereiche ändert `ipa` nicht: Dort `model` in `config.json` von Hand setzen. Die Einstellung gilt für Analyse und Journal gemeinsam.
 - wird nach `claude.timeoutSeconds` (Standard 600 s) beendet.
 - wertet die Antwort in dieser Reihenfolge aus: nicht gefunden, nicht startbar, Timeout, kein einzelnes JSON-Objekt, Fehlerergebnis, Exit-Code ungleich 0 ohne Ergebnis, fehlendes `structured_output`. Die Rohausgabe bleibt zur Diagnose erhalten, stderr bis 64 KiB.
 - schreibt eine Zeile in `ai-usage.jsonl` mit Zweck, Zeitpunkten, CLI-Version, Modellen, Prompt- und Schemaversion, SHA-256 der Eingabe, IDs der Belege, Ergebnis, Kosten und Dauer. Prompt, Eingabe und Antwort stehen nicht darin.
@@ -853,7 +854,7 @@ Geprüfte Claude-Einstellungen (Orte wie in Claude Code 2.1.114): die Benutzerei
   ```json
   "claude": {
     "command": ["claude"],
-    "model": null,
+    "model": "claude-sonnet-5-5",
     "timeoutSeconds": 600,
     "maxTurns": 5,
     "maxAttemptsPerSnapshot": 3,

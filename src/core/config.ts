@@ -114,7 +114,7 @@ export function createDefaultConfig(args: { repositoryId: string; repoPath: stri
     testReports: [],
     claude: {
       command: ['claude'],
-      model: null,
+      model: 'claude-sonnet-5-5',
       timeoutSeconds: 600,
       maxTurns: 5,
       maxAttemptsPerSnapshot: 3,

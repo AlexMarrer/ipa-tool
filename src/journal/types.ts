@@ -5,7 +5,7 @@ import type { AnalysisOutput, AnalysisStatus } from '../analysis/types.js';
 import type { StatusChange } from '../collector/types.js';
 import type { Note, NoteType, TimeBasis } from '../notes/types.js';
 
-export const PROMPT_VERSION = 'journal@1';
+export const PROMPT_VERSION = 'journal@2';
 export const PROMPT_FILE = 'journal.md';
 export const OUTPUT_SCHEMA_VERSION = 'journal-output@1';
 

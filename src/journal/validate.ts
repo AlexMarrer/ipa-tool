@@ -4,6 +4,7 @@
  */
 import { timeFieldPaths } from '../analysis/validate.js';
 import { formatIssues, validate } from '../core/schemas.js';
+import type { Note } from '../notes/types.js';
 import type { JournalEvidence, JournalInput, JournalOutput } from './types.js';
 
 export type JournalValidation =
@@ -31,6 +32,15 @@ function citations(output: JournalOutput): { at: string; evidence: string[] }[] 
 /** Neither omitted nor binary; a withheld commit message counts as omitted (spec.md §15). */
 function withContent(entry: JournalEvidence): boolean {
   return !entry.omitted && !entry.binary;
+}
+
+/** Reference with its kind, so that a rejected claim can be traced without opening `response.json`. */
+function describeRef(ref: string, evidence: Map<string, JournalEvidence>, notes: Map<string, Note>): string {
+  const note = notes.get(ref);
+  if (note !== undefined) return `${ref} (Notiz ${note.type})`;
+  const entry = evidence.get(ref);
+  if (entry !== undefined) return `${ref} (${entry.kind}${withContent(entry) ? '' : ', ohne Inhalt'})`;
+  return ref;
 }
 
 export function validateJournalOutput(input: JournalInput, output: unknown): JournalValidation {
@@ -76,7 +86,10 @@ export function validateJournalOutput(input: JournalInput, output: unknown): Jou
     // allowedEvidenceIds holds only units of snapshots attributed to the day, so R-01 already keeps out unclear days.
     const supported =
       cites(item.evidence, withContent) || item.evidence.some((ref) => WORK_NOTE_TYPES.has(notes.get(ref)?.type ?? ''));
-    if (!supported) violations.push(`done[${index}]: weder Snapshot-Beleg mit Inhalt noch Notiz vom Typ activity, general oder problem (R-06)`);
+    if (!supported) {
+      const cited = item.evidence.map((ref) => describeRef(ref, evidence, notes)).join(', ');
+      violations.push(`done[${index}]: weder Snapshot-Beleg mit Inhalt noch Notiz vom Typ activity, general oder problem (R-06); zitiert: ${cited}`);
+    }
   });
   if (violations.length > 0) return { ok: false, errorCode: 'rule_violation', errors: violations };
   return { ok: true, value };

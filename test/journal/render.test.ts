@@ -53,7 +53,7 @@ describe('Markdown-Entwurf des Journals (package 07 §4)', () => {
       '- Lauf: R20261014T160500Z-a3f9',
       '- Modus: KI-Entwurf (Claude)',
       '- Modelle: claude-fake-model',
-      '- Prompt-Version: journal@1',
+      '- Prompt-Version: journal@2',
     ]) {
       expect(markdown).toContain(`${line}\n`);
     }

@@ -316,7 +316,7 @@ describe('ClaudeRunner mit Fake-CLI: Ergebnisse (AK-05-02, AK-05-03, AK-05-04)',
     const p = await prepare();
     const ok = await runOnce(p);
     const failed = await runOnce(p, 'error-result');
-    const journal = await runOnce(p, 'ok', {}, { purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@1', outputSchemaVersion: 'journal-output@1', inputIds: [] });
+    const journal = await runOnce(p, 'ok', {}, { purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@2', outputSchemaVersion: 'journal-output@1', inputIds: [] });
     const records = await aiUsage(p.workspace);
     expect(records).toHaveLength(3);
     expect(records[0]).toEqual({
@@ -338,7 +338,7 @@ describe('ClaudeRunner mit Fake-CLI: Ergebnisse (AK-05-02, AK-05-03, AK-05-04)',
       durationMs: 1234,
     });
     expect(records[1]).toMatchObject({ runId: failed.ctx.runId, outcome: 'claude_error', errorCode: 'error_result', costUsd: 0.002, durationMs: 2000 });
-    expect(records[2]).toMatchObject({ runId: journal.ctx.runId, purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@1' });
+    expect(records[2]).toMatchObject({ runId: journal.ctx.runId, purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@2' });
     const text = await readFile(aiUsagePath(p.workspace), 'utf8');
     for (const marker of [INPUT_MARKER, ANSWER_MARKER, 'Anführungszeichen', 'Antworte nur']) expect(text).not.toContain(marker);
   });
