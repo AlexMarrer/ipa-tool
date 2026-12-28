@@ -55,7 +55,7 @@ Das wichtigste Prinzip lautet:
 - eigener Befehl `ipa decision` und automatisch formatierte Entscheidungsprotokolle
 - Freigabebefehl für Journale mit Versionsverwaltung
 - automatische Testausführung und verschiedene Teststrategien
-- automatische Zusammenführung mehrerer Branches oder Repositories
+- automatische Zusammenführung mehrerer Branches oder Repositories (umgesetzt ist nur das gemeinsame Tagesjournal mehrerer Repositories)
 - Aufteilung sehr grosser Analysen über mehrere Modellaufrufe
 
 ### Noch nicht Bestandteil der Version 1

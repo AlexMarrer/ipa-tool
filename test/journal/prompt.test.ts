@@ -5,7 +5,7 @@ import { loadSchema } from '../../src/core/schemas.js';
 import { JOURNAL_PROMPT_PATH } from '../../src/journal/generate.js';
 import { PROMPT_VERSION } from '../../src/journal/types.js';
 
-describe('Journal-Prompt journal@2 (AK-07-12, spec.md §13.5)', () => {
+describe('Journal-Prompt journal@3 (AK-07-12, spec.md §13.5)', () => {
   it('enthält die Zusatzregeln aus spec.md §13.5 und die Regeln aus Konzept §10 und spec.md §15', async () => {
     const prompt = (await readFile(JOURNAL_PROMPT_PATH, 'utf8')).replace(/\s+/g, ' ');
     expect(prompt).toContain(`(${PROMPT_VERSION})`);

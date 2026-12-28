@@ -109,6 +109,8 @@ function expectedArgs(promptFile: string): string[] {
     '5',
     '--append-system-prompt-file',
     promptFile,
+    '--model',
+    'claude-sonnet-5-5',
   ];
 }
 
@@ -125,7 +127,7 @@ describe('ClaudeRunner mit Fake-CLI: Aufruf (AK-05-01)', () => {
     expect(modelCall).toBeDefined();
     const call = modelCall as FakeCall;
 
-    const promptPath = call.args?.at(-1) ?? '';
+    const promptPath = call.args?.[(call.args?.indexOf('--append-system-prompt-file') ?? 0) + 1] ?? '';
     expect(path.basename(promptPath)).toBe('prompt.md');
     expect(portable(path.dirname(promptPath))).toBe(portable(call.cwd ?? ''));
     expect(call.args).toEqual(expectedArgs(promptPath));
@@ -316,7 +318,7 @@ describe('ClaudeRunner mit Fake-CLI: Ergebnisse (AK-05-02, AK-05-03, AK-05-04)',
     const p = await prepare();
     const ok = await runOnce(p);
     const failed = await runOnce(p, 'error-result');
-    const journal = await runOnce(p, 'ok', {}, { purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@2', outputSchemaVersion: 'journal-output@1', inputIds: [] });
+    const journal = await runOnce(p, 'ok', {}, { purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@3', outputSchemaVersion: 'journal-output@2', inputIds: [] });
     const records = await aiUsage(p.workspace);
     expect(records).toHaveLength(3);
     expect(records[0]).toEqual({
@@ -338,7 +340,7 @@ describe('ClaudeRunner mit Fake-CLI: Ergebnisse (AK-05-02, AK-05-03, AK-05-04)',
       durationMs: 1234,
     });
     expect(records[1]).toMatchObject({ runId: failed.ctx.runId, outcome: 'claude_error', errorCode: 'error_result', costUsd: 0.002, durationMs: 2000 });
-    expect(records[2]).toMatchObject({ runId: journal.ctx.runId, purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@2' });
+    expect(records[2]).toMatchObject({ runId: journal.ctx.runId, purpose: 'journal', subjectId: '2026-10-14', promptVersion: 'journal@3' });
     const text = await readFile(aiUsagePath(p.workspace), 'utf8');
     for (const marker of [INPUT_MARKER, ANSWER_MARKER, 'Anführungszeichen', 'Antworte nur']) expect(text).not.toContain(marker);
   });
@@ -416,8 +418,16 @@ describe('ClaudeRunner: Optionen nach doctor.json (AK-05-05, AK-05-11)', () => {
     expect(await doctor(p, ['--live'], 'ok')).toBe(0);
     const confirmed = await runOnce(p);
     const args = confirmed.modelCall?.args ?? [];
-    // Order of spec.md §13.1: after the prompt file, then --safe-mode, which the fake supports.
-    expect(args.slice(-5)).toEqual(['--append-system-prompt-file', args.at(-4), '--setting-sources', 'project,local', '--safe-mode']);
+    // Order of spec.md §13.1: after the prompt file, then --model and --safe-mode, which the fake supports.
+    expect(args.slice(-7)).toEqual([
+      '--append-system-prompt-file',
+      args.at(-6),
+      '--setting-sources',
+      'project,local',
+      '--model',
+      'claude-sonnet-5-5',
+      '--safe-mode',
+    ]);
 
     expect(await doctor(p, ['--live'], 'settings-auth-fail')).toBe(0);
     const refuted = await runOnce(p);

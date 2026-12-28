@@ -38,7 +38,7 @@ Kein Paket DARF diese Punkte umsetzen:
 - eigener Befehl `ipa decision` oder formatierte Entscheidungsprotokolle
 - Freigabebefehl oder Versionsverwaltung für Journale
 - automatische Testausführung, Testadapter oder sprachspezifische Adapter
-- mehrere Repositories oder Branches in einem Aufruf, automatische Branch-Zusammenführung
+- mehrere Repositories oder Branches in einem Aufruf (Ausnahme: gemeinsames Journal, D-29), automatische Branch-Zusammenführung
 - Aufteilung grosser Analysen auf mehrere Modellaufrufe
 - Cloud-Datenbank, Weboberfläche, Vektordatenbank oder RAG
 - Bewertung oder Benotung der Arbeit
@@ -139,6 +139,7 @@ Zielplattform und einzige geplante Prüfplattform von V1 ist Windows 11 mit Node
 | D-23 | Notizen hängen nur von Paket 01 ab. Die Secret-Prüfung von Notizen erfolgt beim Bau eines Eingabepakets (Pakete 06 und 07). Paket 06 ergänzt `ipa note` um die Existenzprüfung von `--ref` und eine Secret-Warnung. | Notizen brauchen fachlich keinen Snapshot. Benutzerentscheidung vom 29.09.2026. |
 | D-24 | Paket 01 enthält eine praktische Claude-Vorabprüfung mit künstlichen Daten (`scripts/claude-probe.mjs`). Paket 05 ersetzt sie durch `ipa doctor --live`. | Anmeldung, Optionen, Werkzeugbeschränkung und strukturierte Ausgabe werden früh geprüft. Benutzerentscheidung vom 29.09.2026. |
 | D-25 | Kostenschutz: Claude wird standardmässig nur über das Claude-Abo aufgerufen. API-Schlüssel, Key-Helper, Console- und Gateway-Anmeldungen und externe Anbieter, erkannt in Umgebung, Claude-Einstellungen und frischem `claude auth status`, sind nur mit `claude.allowPaidUsage: true` erlaubt (§13.1). | Keine unerwarteten Kosten pro Anfrage. Benutzerentscheidung vom 30.09.2026. |
+| D-29 | Ein Journal kann mehrere Repositories umfassen: `journal.repositories` im Hauptrepository (§7.2, §9.10). Arbeitsbereiche, Aufnahme, Analyse und Zeitsteuerung bleiben pro Repository getrennt (D-03). Geschrieben wird nur im Hauptarbeitsbereich. | Die IPA findet in zwei Repositories statt, verlangt aber ein Tagesjournal. Benutzerentscheidung vom 28.12.2026. |
 
 ### 3.3 Ungeprüfte Annahmen
 
@@ -466,6 +467,7 @@ Die Felder erscheinen in der Reihenfolge der Tabelle. Ungültige Zeilen in `runs
     "maxRunSeconds": 1800
   },
   "context": { "files": [] },
+  "journal": { "repositories": [] },
   "testReports": [],
   "claude": {
     "command": ["claude"],
@@ -488,12 +490,13 @@ Die Felder erscheinen in der Reihenfolge der Tabelle. Ungültige Zeilen in `runs
 
 ### 7.2 Feldregeln
 
-- Das Schema `schemas/config.schema.json` ist streng: `additionalProperties: false`, und alle oben gezeigten Felder sind Pflicht, ausser `claude.allowPaidUsage`.
+- Das Schema `schemas/config.schema.json` ist streng: `additionalProperties: false`, und alle oben gezeigten Felder sind Pflicht, ausser `claude.allowPaidUsage` und `journal`.
 - `timezone` MUSS von `Intl.DateTimeFormat` akzeptiert werden.
 - `paths.include` und `paths.exclude` folgen der Glob-Semantik aus D-10. Ausschlüsse haben Vorrang vor Einschlüssen. `.git/**` ist immer ausgeschlossen und nicht konfigurierbar.
 - `secrets.extraPatterns` enthält JavaScript-Regex-Quellen ohne Flags. Ein ungültiges Muster führt zu Exit-Code 2.
 - `secrets.disabledDetectors` enthält Detektornamen aus §14.4.
 - `context.files` und `testReports[].path` sind relativ zur Repository-Wurzel oder absolut. Einträge in `testReports` haben die Form `{ "path": "...", "label": "..." }`.
+- `journal.repositories` nennt weitere initialisierte Repositories, deren Tag `ipa journal` einbezieht (D-29, §9.10), relativ zur Repository-Wurzel oder absolut. Fehlt `journal`, gilt eine leere Liste. Ein nicht initialisiertes oder doppeltes Repository führt bei `ipa journal` zu Exit-Code 2.
 - `claude.command` ist ein Array aus Programm und festen Vorargumenten. Es wird gebraucht, wenn `claude` keine direkt startbare `.exe` ist (A-05), und für Tests mit der Fake-CLI.
 - `claude.model` ist der Wert für `--model`. `ipa init` schreibt `claude-sonnet-5-5`. `null` bedeutet, dass `--model` nicht übergeben wird und Claude Code sein eigenes Standardmodell wählt (bei Claude Code 2.1.114 Opus). Eine bestehende Konfiguration behält ihren Wert (§18).
 - `claude.allowPaidUsage` ist ein Boolean, Standard `false`. Nur `true` erlaubt API-Schlüssel und externe Anbieter (D-25, §13.1). Fehlt das Feld, etwa in einer vor dem 30.09.2026 angelegten Konfiguration, gilt `false`.
@@ -774,6 +777,7 @@ Ein Versuchsordner ohne `outcome.json` zählt als `interrupted`.
 
 ```text
 { schemaVersion, purpose: "journal", promptVersion, day, timezone,
+  repositories?: [{ label, repositoryId }],
   analyses: [{ snapshotId, dayAttribution: "day"|"unclear", observedPeriod,
                derived: <§9.7 mit qualifizierten Beleg-IDs> | null,
                statusChanges: <wie im Manifest> }],
@@ -791,6 +795,7 @@ Ein Versuchsordner ohne `outcome.json` zählt als `interrupted`.
 Weitere Regeln (§18):
 
 - `analyses` enthält alle Arbeits-Snapshots, deren `observedPeriod` den Tag berührt, aufsteigend. `derived` ist `null` ohne KI-Analyse (offen, übersprungen, ohne Analysepflicht) und wenn die erneute Prüfung der Aussagetexte anschlägt. Kontext-IDs in `derived` werden auf die Kontextdatei des Journals mit gleichem Pfad und SHA-256 abgebildet und sonst weggelassen.
+- `repositories` steht nur bei einem Journal über mehrere Repositories (D-29), das Hauptrepository zuerst. `label` ist die `repositoryId` ohne Zufallsendung, bei Namensgleichheit die ganze ID. Jede Snapshot-ID und jeder qualifizierte Beleg in Eingabe, Ausgabe und Datensatz lautet dann `<label>/S000004` beziehungsweise `<label>/S000004:E001`; `detail` von Lücken ohne Snapshot beginnt mit `<label>: `. Kontext-IDs sind im ganzen Journal eindeutig, inhaltsgleiche Dateien verschiedener Repositories erscheinen einmal. Notizen sind nach `recordedAt` sortiert.
 - `evidence` und `commits` umfassen die Belege der Arten `commit_message`, `state_delta` und `test_report` dieser Snapshots. Commit-Nachrichten werden erneut geprüft; bei einem Treffer ist `message` `null` und `omitted` `true`.
 - `allowedEvidenceIds` enthält nur Belege der Snapshots mit `dayAttribution: "day"`, die Notizen des Tages und die Kontext-IDs. Belege eines Snapshots mit unklarer Tageszuordnung sind beschrieben, aber nicht zitierbar.
 - `timeSummary`: `{ entries: [{ noteId, noteType, minutes, basis, start, end, counted, withheld }], totals: { measuredMinutes, estimatedMinutes }, planned: { … }, delays: [{ noteId, minutes, basis }], delayTotals: { … }, notesWithoutTime: noteId[] }`.
@@ -817,7 +822,7 @@ Ein Journal-Lauf mit Claude legt seine Artefakte wie ein Analyseversuch in `jour
 **Datensatz** `journal/drafts/<day>-<runId>.json`:
 
 ```text
-{ schemaVersion, day, runId, generatedAt, mode: ai|no_ai, journal: <Ausgabe>|null,
+{ schemaVersion, day, runId, generatedAt, repositories?, mode: ai|no_ai, journal: <Ausgabe>|null,
   timeSummary, openItems, sources: [{ ref, kind, path|null, snapshotId|null, sha256|null }],
   provenance }
 ```
@@ -1307,7 +1312,7 @@ Restrisiken:
 ### 13.5 Prompts
 
 - `prompts/analyze-work.md` hat `promptVersion: "analyze-work@1"` und enthält mindestens alle Regeln aus Konzept §10 sinngemäss sowie die Regeln aus §15.
-- `prompts/journal.md` hat `promptVersion: "journal@2"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
+- `prompts/journal.md` hat `promptVersion: "journal@3"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
 - Jeder Versuch kopiert den verwendeten Prompt und das Ausgabeschema in seinen Ordner.
 
 ---
@@ -1580,3 +1585,4 @@ Die Einträge entstehen während der Umsetzung. Jeder Eintrag nennt Datum, Paket
 | 2026-09-30 | 08 | Abnahme (AK-08-08): Die Live-Abnahme braucht rund zehn Modellaufrufe; nach der Benutzerentscheidung oben führt der Benutzer sie aus. | `test/helpers/acceptance.ts` enthält das Szenario aller vierzehn Fälle an einem künstlichen Repository mit Arbeitsbereich `.ipa` im Repository. `test/acceptance/acceptance.test.ts` führt es in `npm test` mit der Fake-CLI aus (am 30.09.2026 bestanden), `test/live/acceptance.live.ts` mit dem installierten Claude Code und legt Bericht und Arbeitsbereich ab. Die Fälle „Änderungen während der Aufnahme“ und „Abbruch vor Cursor-Update“ verwenden die Test-Hooks aus §10 im Testprozess; die „ungültige KI-Antwort“ deckt AK-06-05 mit der Fake-CLI ab, live wird ein Timeout geprüft. Ergebnisse im Abnahmeprotokoll `docs/abnahme/v1-abnahmeprotokoll.md`. | §16.2, §17; Paket 08 §4, §8 |
 | 2026-09-30 | 08 | In §13.1, im README und in zwei Einträgen dieses Protokolls fehlten in Windows-Pfaden die Backslashes (etwa `C:Program FilesClaudeCode`). `test/cli/main.test.ts` verwendete `schedule` als Beispiel eines unbekannten Befehls. | §13.1 und README korrigiert; die Protokolleinträge bleiben als Verlauf unverändert. `main.test.ts` prüft den unbekannten Befehl jetzt mit `decision` (in V1 ausgeschlossen, §1.3) und erwartet `schedule` in der Hilfe. | §13.1; README |
 | 2026-10-05 | 07 | Beim ersten Journal mit echtem Claude zitierte `done[15]` nur eine Notiz vom Typ `decision` und wurde nach R-06 abgelehnt; das Journal macht pro Lauf einen Versuch, deshalb entstand kein Entwurf. Die Fehlermeldung nannte nur die Position. Ausserdem wählte `ipa init` kein Modell (`claude.model: null`, bei Claude Code 2.1.114 Opus). | `prompts/journal.md` (`journal@2`) nennt `decision`-, `plan`- und `insight`-Notizen ausdrücklich als nicht ausreichend für `done`. Die Meldung zu R-06 nennt die zitierten Belege mit Art (Notiztyp, Belegart, „ohne Inhalt“). Kein zweiter Versuch, R-06 unverändert. `ipa init` schreibt `claude.model: "claude-sonnet-5-5"`; bestehende Konfigurationen und `null` bleiben gültig. | §9.2, §13.5, §15 |
+| 2026-12-28 | 07 (Nachtrag) | **Benutzerwunsch gemeinsames Tagesjournal:** Die IPA findet in zwei Repositories statt; §1.3 schloss mehrere Repositories pro Aufruf aus. Snapshot-IDs sind nur innerhalb eines Arbeitsbereichs eindeutig. | D-29: `journal.repositories`, Präfix `<label>/` für Snapshot-Referenzen, `journal@3`, `journal-output@2`. Ohne Eintrag bleiben Eingabe und Entwurf bis auf die Versionen unverändert. Tests in `test/journal/journal-repositories.test.ts`; mit echtem Claude nicht geprüft. | §1.3, §3.2, §7.1, §7.2, §9.10, §13.5 |

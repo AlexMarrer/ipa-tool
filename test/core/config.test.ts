@@ -32,6 +32,7 @@ const SPEC_DEFAULTS = {
     maxRunSeconds: 1800,
   },
   context: { files: [] },
+  journal: { repositories: [] },
   testReports: [],
   claude: {
     command: ['claude'],

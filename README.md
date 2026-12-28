@@ -31,7 +31,7 @@ Danach steht `ipa` im PATH zur Verfügung. Prüfen lässt sich das mit `ipa --ve
 
 ### Mehrere Repositories
 
-Eine Installation genügt für beliebig viele Repositories. Jedes Repository wird einmal mit `ipa init` eingerichtet und erhält einen eigenen Arbeitsbereich (siehe [Speicherort der Daten](#speicherort-der-daten)). Jeder Befehl arbeitet mit genau einem Repository: mit dem aktuellen Verzeichnis oder dem mit `--repo <pfad>` genannten.
+Eine Installation genügt für beliebig viele Repositories. Jedes Repository wird einmal mit `ipa init` eingerichtet und erhält einen eigenen Arbeitsbereich (siehe [Speicherort der Daten](#speicherort-der-daten)). Jeder Befehl arbeitet mit genau einem Repository: mit dem aktuellen Verzeichnis oder dem mit `--repo <pfad>` genannten. Einzige Ausnahme ist `ipa journal`, das auf Wunsch den Tag mehrerer Repositories zusammenfasst, siehe [Journal über mehrere Repositories](#journal-über-mehrere-repositories).
 
 ```bash
 ipa --repo C:/GIT/projekt-a init
@@ -470,11 +470,31 @@ Jede Aussage endet mit ihren Beleg-IDs, zum Beispiel `[E003, N20261014T081500Z-0
 - **Kontext:** die Kontextdateien aus `context.files`, geprüft wie bei der Analyse.
 - **Offene Punkte:** offene, blockierte, erschöpfte und übersprungene Analysen, Lücken aus den Manifesten (neuer Ausgangspunkt, Halt, fehlender Vorgängerstand), Läufe des Tages mit Exit-Code ungleich 0 aus `runs.jsonl`, ein aktiver Halt, beschädigte Notizzeilen, zurückgehaltene Inhalte und „keine Aufnahme“, wenn kein Snapshot den Tag berührt.
 
+### Journal über mehrere Repositories
+
+Findet eine Arbeit in mehreren Repositories statt, erzeugt `ipa journal` einen gemeinsamen Entwurf. Ein Repository ist das Hauptrepository; in dessen `config.json` stehen die übrigen, absolut oder relativ zur Repository-Wurzel:
+
+```json
+"journal": { "repositories": ["C:/GIT/projekt-b"] }
+```
+
+```bash
+ipa --repo C:/GIT/projekt-a journal
+```
+
+- Alle Repositories müssen mit `ipa init` in derselben Datenwurzel eingerichtet sein. Sonst, und bei doppelten Einträgen, endet `journal` mit Exit-Code 2.
+- Aufnahme, Analyse und Zeitplan bleiben pro Repository getrennt. `journal` liest die anderen Arbeitsbereiche nur; Entwurf, Laufordner und `ai-usage.jsonl` liegen im Hauptrepository.
+- Snapshot-Nummern beginnen in jedem Repository bei `S000001`. Im gemeinsamen Entwurf trägt deshalb jede Snapshot-Referenz den Namen ihres Repositorys, zum Beispiel `projekt-b/S000004:E001`. Der Name ist die Repository-ID ohne Zufallsendung, bei gleichen Namen die ganze ID.
+- Notizen aller beteiligten Repositories gehen ein, nach Zeit sortiert, und ihre Zeiten werden zusammen ausgewiesen. Dieselbe Tätigkeit gehört deshalb nur in ein Repository.
+- Kontextdateien aller Repositories gehen ein, Dateien mit gleichem Inhalt nur einmal.
+- Für Tagesgrenzen, Modell und `limits.maxJournalInputBytes` gilt die Konfiguration des Hauptrepositorys, für die Secret-Prüfung die des jeweiligen Repositorys.
+- `ipa journal` in einem der anderen Repositories erzeugt weiterhin nur dessen eigenes Journal.
+
 Frühere Journal-Entwürfe und `journal/final/` liest das Tool nie. Zitierbar sind nur die IDs in `allowedEvidenceIds`: Belege der Snapshots des Tages, die Notizen des Tages und die Kontextdateien.
 
 ### Prüfung der Antwort
 
-Claude erhält die Eingabe über stdin wie bei der Analyse, mit dem Prompt `prompts/journal.md` (Version `journal@2`). Das Tool übernimmt nur eine Antwort, die dem Schema `schemas/journal-output.schema.json` entspricht und diese Regeln erfüllt:
+Claude erhält die Eingabe über stdin wie bei der Analyse, mit dem Prompt `prompts/journal.md` (Version `journal@3`). Das Tool übernimmt nur eine Antwort, die dem Schema `schemas/journal-output.schema.json` entspricht und diese Regeln erfüllt:
 
 | Regel | Inhalt |
 | --- | --- |

@@ -5,9 +5,9 @@ import type { AnalysisOutput, AnalysisStatus } from '../analysis/types.js';
 import type { StatusChange } from '../collector/types.js';
 import type { Note, NoteType, TimeBasis } from '../notes/types.js';
 
-export const PROMPT_VERSION = 'journal@2';
+export const PROMPT_VERSION = 'journal@3';
 export const PROMPT_FILE = 'journal.md';
-export const OUTPUT_SCHEMA_VERSION = 'journal-output@1';
+export const OUTPUT_SCHEMA_VERSION = 'journal-output@2';
 
 export type DayAttribution = 'day' | 'unclear';
 
@@ -112,6 +112,12 @@ export interface OpenItems {
   gaps: JournalGap[];
 }
 
+/** Repository of a combined journal; `label` is the prefix of its snapshot references (D-29). */
+export interface JournalRepositoryInfo {
+  label: string;
+  repositoryId: string;
+}
+
 /** `journal/runs/<runId>/input.json`; the only data that reaches Claude (spec.md §9.10, §14.6). */
 export interface JournalInput {
   schemaVersion: 1;
@@ -119,6 +125,8 @@ export interface JournalInput {
   promptVersion: string;
   day: string;
   timezone: string;
+  /** Only for a journal across several repositories, the main one first. */
+  repositories?: JournalRepositoryInfo[];
   analyses: JournalAnalysis[];
   evidence: JournalEvidence[];
   commits: JournalCommit[];
@@ -179,6 +187,8 @@ export type JournalRecord = {
   day: string;
   runId: string;
   generatedAt: string;
+  /** Only for a journal across several repositories. */
+  repositories?: JournalRepositoryInfo[];
   timeSummary: TimeSummary;
   openItems: OpenItems;
   sources: JournalSource[];
