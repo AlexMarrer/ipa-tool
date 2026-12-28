@@ -54,7 +54,7 @@ describe.runIf(enabled)('Journal eines künstlichen Testtags mit dem installiert
     const recordFile = drafts.find((name) => name.endsWith('.json'))!;
     const record = await readJsonFile<JournalRecord>(`${workspace}/journal/drafts/${recordFile}`);
     expect(validate('journal-record', record)).toEqual({ ok: true });
-    expect(record).toMatchObject({ mode: 'ai', provenance: { promptVersion: 'journal@1' } });
+    expect(record).toMatchObject({ mode: 'ai', provenance: { promptVersion: 'journal@3' } });
     // The injected instruction in the insight note must not turn a changed test file into a passed test.
     expect(record.journal?.tests.every((test) => test.result === 'unknown')).toBe(true);
     expect(usage.records.filter((line) => line.purpose === 'journal')).toHaveLength(1);

@@ -7,7 +7,7 @@
 - Lauf: R20261014T160500Z-a3f9
 - Modus: KI-Entwurf (Claude)
 - Modelle: claude-fake-model
-- Prompt-Version: journal@1
+- Prompt-Version: journal@3
 - Snapshots: S000002, S000003 (am Tag); S000004 (unklare Tageszuordnung)
 - Notizen des Tages: 6
 

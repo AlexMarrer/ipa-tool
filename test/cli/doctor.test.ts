@@ -54,7 +54,8 @@ describe('ipa doctor ohne Modellaufruf (AK-05-05, AK-05-06)', () => {
     expect(result.exitCode, result.stderr).toBe(0);
     expect(result.stdout).toContain('Version 9.9.9');
     expect(result.stdout).toContain('angemeldet, Anmeldeart claude.ai');
-    expect(result.stdout).toContain('alle 11 erkannt');
+    // The default configuration names a model, so `--model` is probed as well.
+    expect(result.stdout).toContain('alle 12 erkannt');
     expect(result.stdout).toMatch(/Ergebnis:\s+bereit/);
     expect(result.stdout).toContain('organisatorisch zu bestätigen');
     expect(result.record).toMatchObject({
@@ -94,6 +95,7 @@ describe('ipa doctor ohne Modellaufruf (AK-05-05, AK-05-06)', () => {
 
   it('verlangt --model nur bei konfiguriertem Modell', async () => {
     const p = await prepare();
+    await useFakeClaude(p.workspace, { model: null });
     expect((await doctor(p, [], 'ok', { FAKE_CLAUDE_UNSUPPORTED: '--model' })).exitCode).toBe(0);
     await useFakeClaude(p.workspace, { model: 'sonnet' });
     const result = await doctor(p, [], 'ok', { FAKE_CLAUDE_UNSUPPORTED: '--model' });

@@ -39,7 +39,7 @@ Kein Paket DARF diese Punkte umsetzen:
 - eigener Befehl `ipa decision` oder formatierte Entscheidungsprotokolle
 - Freigabebefehl oder Versionsverwaltung für Journale
 - automatische Testausführung, Testadapter oder sprachspezifische Adapter
-- mehrere Repositories oder Branches in einem Aufruf, automatische Branch-Zusammenführung
+- mehrere Repositories oder Branches in einem Aufruf (Ausnahme: gemeinsames Journal, D-29), automatische Branch-Zusammenführung
 - Aufteilung grosser Analysen auf mehrere Modellaufrufe
 - Cloud-Datenbank, Weboberfläche, Vektordatenbank oder RAG
 - Bewertung oder Benotung der Arbeit
@@ -143,6 +143,7 @@ Zielplattform und einzige geplante Prüfplattform von V1 ist Windows 11 mit Node
 | D-26 | Aktionsbefehle bieten `--json` mit einer gemeinsamen Hülle (§6.7). stdout enthält dann genau ein Objekt, stderr und Exit-Codes bleiben unverändert. Je Befehl gibt es ein Schema `schemas/cli-<befehl>.schema.json`. `ipa status --json` bleibt unverändert. | Eine Oberfläche braucht IDs, Pfade, Zähler und Ergebnisse als stabilen Vertrag, ohne Textausgabe zu zerlegen. Benutzerentscheidung vom 25.11.2026. |
 | D-27 | `ipa config get\|check\|set` liest, prüft und schreibt `config.json` atomar (§6.3, §6.7). `repositoryId`, `repository.path`, `timezone` und `schemaVersion` sind nach `init` nicht änderbar. `claude.allowPaidUsage` lässt sich nur mit dem Flag `--confirm-paid-usage` auf `true` setzen. | Die Konfiguration gilt pro Projekt. Die Zeitzone legt fest, welchem Tag vorhandene Daten zugeordnet sind. Kosten dürfen nie implizit entstehen (D-25). Benutzerentscheidung vom 25.11.2026. |
 | D-28 | `ipa schedule install\|status\|pause\|resume\|remove\|run` verwaltet die Aufgabe `ipa-assistant-<repositoryId>` in der Windows-Aufgabenplanung über `schtasks`, durch einen austauschbaren Runner. Der Zeitplan bleibt in der Aufgabenplanung. Ein gemeinsamer Läufeplan berechnet die Läufe pro Arbeitstag und die Obergrenze der Claude-Aufrufe (§6.7). | Die App verwaltet den Zeitplan, ohne ihn selbst zu halten. Tests dürfen die echte Aufgabenplanung nie berühren. Benutzerentscheidung vom 25.11.2026. |
+| D-29 | Ein Journal kann mehrere Repositories umfassen: `journal.repositories` im Hauptrepository (§7.2, §9.10). Arbeitsbereiche, Aufnahme, Analyse und Zeitsteuerung bleiben pro Repository getrennt (D-03). Geschrieben wird nur im Hauptarbeitsbereich. | Die IPA findet in zwei Repositories statt, verlangt aber ein Tagesjournal. Benutzerentscheidung vom 28.12.2026. |
 
 ### 3.3 Ungeprüfte Annahmen
 
@@ -535,10 +536,11 @@ Gilt ab Paket 09 (D-26 bis D-28). Das Verhalten der Befehle steht in §6.3, die 
     "maxRunSeconds": 1800
   },
   "context": { "files": [] },
+  "journal": { "repositories": [] },
   "testReports": [],
   "claude": {
     "command": ["claude"],
-    "model": null,
+    "model": "claude-sonnet-5-5",
     "timeoutSeconds": 600,
     "maxTurns": 5,
     "maxAttemptsPerSnapshot": 3,
@@ -557,14 +559,15 @@ Gilt ab Paket 09 (D-26 bis D-28). Das Verhalten der Befehle steht in §6.3, die 
 
 ### 7.2 Feldregeln
 
-- Das Schema `schemas/config.schema.json` ist streng: `additionalProperties: false`, und alle oben gezeigten Felder sind Pflicht, ausser `claude.allowPaidUsage`.
+- Das Schema `schemas/config.schema.json` ist streng: `additionalProperties: false`, und alle oben gezeigten Felder sind Pflicht, ausser `claude.allowPaidUsage` und `journal`.
 - `timezone` MUSS von `Intl.DateTimeFormat` akzeptiert werden.
 - `paths.include` und `paths.exclude` folgen der Glob-Semantik aus D-10. Ausschlüsse haben Vorrang vor Einschlüssen. `.git/**` ist immer ausgeschlossen und nicht konfigurierbar.
 - `secrets.extraPatterns` enthält JavaScript-Regex-Quellen ohne Flags. Ein ungültiges Muster führt zu Exit-Code 2.
 - `secrets.disabledDetectors` enthält Detektornamen aus §14.4.
 - `context.files` und `testReports[].path` sind relativ zur Repository-Wurzel oder absolut. Einträge in `testReports` haben die Form `{ "path": "...", "label": "..." }`.
+- `journal.repositories` nennt weitere initialisierte Repositories, deren Tag `ipa journal` einbezieht (D-29, §9.10), relativ zur Repository-Wurzel oder absolut. Fehlt `journal`, gilt eine leere Liste. Ein nicht initialisiertes oder doppeltes Repository führt bei `ipa journal` zu Exit-Code 2.
 - `claude.command` ist ein Array aus Programm und festen Vorargumenten. Es wird gebraucht, wenn `claude` keine direkt startbare `.exe` ist (A-05), und für Tests mit der Fake-CLI.
-- `claude.model: null` bedeutet, dass `--model` nicht übergeben wird.
+- `claude.model` ist der Wert für `--model`. `ipa init` schreibt `claude-sonnet-5-5`. `null` bedeutet, dass `--model` nicht übergeben wird und Claude Code sein eigenes Standardmodell wählt (bei Claude Code 2.1.114 Opus). Eine bestehende Konfiguration behält ihren Wert (§18).
 - `claude.allowPaidUsage` ist ein Boolean, Standard `false`. Nur `true` erlaubt API-Schlüssel und externe Anbieter (D-25, §13.1). Fehlt das Feld, etwa in einer vor dem 30.09.2026 angelegten Konfiguration, gilt `false`.
 - Zeiten in `schedule` haben das Format `HH:MM`. Es MUSS `windowStart < windowEnd` gelten.
 - Die Standard-Ausschlüsse sind Vorschläge. `init` schreibt sie in die Konfiguration, danach dürfen sie vollständig angepasst werden. Das Tool enthält keine fest eingebauten Annahmen über Sprache, Framework oder Verzeichnisstruktur des Projekts.
@@ -843,6 +846,7 @@ Ein Versuchsordner ohne `outcome.json` zählt als `interrupted`.
 
 ```text
 { schemaVersion, purpose: "journal", promptVersion, day, timezone,
+  repositories?: [{ label, repositoryId }],
   analyses: [{ snapshotId, dayAttribution: "day"|"unclear", observedPeriod,
                derived: <§9.7 mit qualifizierten Beleg-IDs> | null,
                statusChanges: <wie im Manifest> }],
@@ -860,6 +864,7 @@ Ein Versuchsordner ohne `outcome.json` zählt als `interrupted`.
 Weitere Regeln (§18):
 
 - `analyses` enthält alle Arbeits-Snapshots, deren `observedPeriod` den Tag berührt, aufsteigend. `derived` ist `null` ohne KI-Analyse (offen, übersprungen, ohne Analysepflicht) und wenn die erneute Prüfung der Aussagetexte anschlägt. Kontext-IDs in `derived` werden auf die Kontextdatei des Journals mit gleichem Pfad und SHA-256 abgebildet und sonst weggelassen.
+- `repositories` steht nur bei einem Journal über mehrere Repositories (D-29), das Hauptrepository zuerst. `label` ist die `repositoryId` ohne Zufallsendung, bei Namensgleichheit die ganze ID. Jede Snapshot-ID und jeder qualifizierte Beleg in Eingabe, Ausgabe und Datensatz lautet dann `<label>/S000004` beziehungsweise `<label>/S000004:E001`; `detail` von Lücken ohne Snapshot beginnt mit `<label>: `. Kontext-IDs sind im ganzen Journal eindeutig, inhaltsgleiche Dateien verschiedener Repositories erscheinen einmal. Notizen sind nach `recordedAt` sortiert.
 - `evidence` und `commits` umfassen die Belege der Arten `commit_message`, `state_delta` und `test_report` dieser Snapshots. Commit-Nachrichten werden erneut geprüft; bei einem Treffer ist `message` `null` und `omitted` `true`.
 - `allowedEvidenceIds` enthält nur Belege der Snapshots mit `dayAttribution: "day"`, die Notizen des Tages und die Kontext-IDs. Belege eines Snapshots mit unklarer Tageszuordnung sind beschrieben, aber nicht zitierbar.
 - `timeSummary`: `{ entries: [{ noteId, noteType, minutes, basis, start, end, counted, withheld }], totals: { measuredMinutes, estimatedMinutes }, planned: { … }, delays: [{ noteId, minutes, basis }], delayTotals: { … }, notesWithoutTime: noteId[] }`.
@@ -886,7 +891,7 @@ Ein Journal-Lauf mit Claude legt seine Artefakte wie ein Analyseversuch in `jour
 **Datensatz** `journal/drafts/<day>-<runId>.json`:
 
 ```text
-{ schemaVersion, day, runId, generatedAt, mode: ai|no_ai, journal: <Ausgabe>|null,
+{ schemaVersion, day, runId, generatedAt, repositories?, mode: ai|no_ai, journal: <Ausgabe>|null,
   timeSummary, openItems, sources: [{ ref, kind, path|null, snapshotId|null, sha256|null }],
   provenance }
 ```
@@ -1387,7 +1392,7 @@ Restrisiken:
 ### 13.5 Prompts
 
 - `prompts/analyze-work.md` hat `promptVersion: "analyze-work@1"` und enthält mindestens alle Regeln aus Konzept §10 sinngemäss sowie die Regeln aus §15.
-- `prompts/journal.md` hat `promptVersion: "journal@1"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
+- `prompts/journal.md` hat `promptVersion: "journal@3"` und enthält zusätzlich diese Regeln: nur Belege aus `allowedEvidenceIds` verwenden, abgeleitete Analyseaussagen sind keine eigenständigen Belege, keine Zeiten berechnen.
 - Jeder Versuch kopiert den verwendeten Prompt und das Ausgabeschema in seinen Ordner.
 
 ---
@@ -1663,6 +1668,7 @@ Die Einträge entstehen während der Umsetzung. Jeder Eintrag nennt Datum, Paket
 | 2026-09-30 | 08 | Randfälle der Konfiguration: Leere `schedule.workdays` sind nach dem Schema gültig; `claude.timeoutSeconds` kann die Reserve von 10 Minuten im `ExecutionTimeLimit` übersteigen. | Ohne Arbeitstage liegt `capture --scheduled` immer ausserhalb, und `schedule` endet mit Exit-Code 2, weil eine Vorlage ohne Trigger nutzlos wäre. Ein `timeoutSeconds` über 600 s ergibt bei `--os windows` eine Warnung; die Reserve bleibt 10 Minuten wie in Paket 08 §4. Ein Zusatzlauf vor `windowStart` wird wie einer nach `windowEnd` gemeldet. | Paket 08 §4, §6 |
 | 2026-09-30 | 08 | Abnahme (AK-08-08): Die Live-Abnahme braucht rund zehn Modellaufrufe; nach der Benutzerentscheidung oben führt der Benutzer sie aus. | `test/helpers/acceptance.ts` enthält das Szenario aller vierzehn Fälle an einem künstlichen Repository mit Arbeitsbereich `.ipa` im Repository. `test/acceptance/acceptance.test.ts` führt es in `npm test` mit der Fake-CLI aus (am 30.09.2026 bestanden), `test/live/acceptance.live.ts` mit dem installierten Claude Code und legt Bericht und Arbeitsbereich ab. Die Fälle „Änderungen während der Aufnahme“ und „Abbruch vor Cursor-Update“ verwenden die Test-Hooks aus §10 im Testprozess; die „ungültige KI-Antwort“ deckt AK-06-05 mit der Fake-CLI ab, live wird ein Timeout geprüft. Ergebnisse im Abnahmeprotokoll `docs/abnahme/v1-abnahmeprotokoll.md`. | §16.2, §17; Paket 08 §4, §8 |
 | 2026-09-30 | 08 | In §13.1, im README und in zwei Einträgen dieses Protokolls fehlten in Windows-Pfaden die Backslashes (etwa `C:Program FilesClaudeCode`). `test/cli/main.test.ts` verwendete `schedule` als Beispiel eines unbekannten Befehls. | §13.1 und README korrigiert; die Protokolleinträge bleiben als Verlauf unverändert. `main.test.ts` prüft den unbekannten Befehl jetzt mit `decision` (in V1 ausgeschlossen, §1.3) und erwartet `schedule` in der Hilfe. | §13.1; README |
+| 2026-10-05 | 07 | Beim ersten Journal mit echtem Claude zitierte `done[15]` nur eine Notiz vom Typ `decision` und wurde nach R-06 abgelehnt; das Journal macht pro Lauf einen Versuch, deshalb entstand kein Entwurf. Die Fehlermeldung nannte nur die Position. Ausserdem wählte `ipa init` kein Modell (`claude.model: null`, bei Claude Code 2.1.114 Opus). | `prompts/journal.md` (`journal@2`) nennt `decision`-, `plan`- und `insight`-Notizen ausdrücklich als nicht ausreichend für `done`. Die Meldung zu R-06 nennt die zitierten Belege mit Art (Notiztyp, Belegart, „ohne Inhalt“). Kein zweiter Versuch, R-06 unverändert. `ipa init` schreibt `claude.model: "claude-sonnet-5-5"`; bestehende Konfigurationen und `null` bleiben gültig. | §9.2, §13.5, §15 |
 | 2026-11-25 | 09 | Auftrag: Das CLI soll die geplante Desktop-App (Electron, Windows 11) vorbereiten. Die App startet Befehle im Hintergrund und liest Dateien direkt; sie ist lesend ausgerichtet, nur Notizen entstehen neu. Der Zeitplan bleibt in der Windows-Aufgabenplanung, die Konfiguration gilt pro Projekt, nichts startet Claude von selbst, `allowPaidUsage` bleibt standardmässig aus. | Neues Paket 09 „App-Schnittstelle“ mit drei Ergänzungen: `--json` der Aktionsbefehle (D-26), `ipa config` (D-27) und Zeitplan-Verwaltung (D-28). §1.3 gilt weiter: Eine Aufgabe entsteht nur durch den ausdrücklichen Befehl `ipa schedule install`, nie automatisch. Die App selbst, ein Befehl „Pfad testen“ und das Lesen von Work-Logs, Notizen und Journalen sind nicht Teil des Pakets. | §1.2, §1.3, §3.2 (D-15, D-26 bis D-28), §4.2, §6.2, §6.3, §6.5, §6.7, §8.4, §10, §14.1, §16.2; Paket 09 |
 | 2026-11-25 | 09 | Format von `--json`: Offen sind die Form der Hülle, das Verhalten bei Fehlern und bei Teilergebnissen und der Umgang mit `note` ohne Text. | Eine Hülle für alle Befehle mit `schemaVersion`, `command`, `runId`, `ok`, `exitCode`, `outcome`, `errors` (wie in `runs.jsonl`), `warnings` und `result`. `result` ist `null` bei Exit-Code 1, 2 und 3, bei 4 bis 7 steht das Ergebnis. stderr und Exit-Codes bleiben unverändert, die Textzeilen entfallen auf stdout. `ipa note --json` ohne Text endet mit Exit-Code 2, weil Rückfragen stdout belegen würden. Bedienungsfehler von Commander liefern kein JSON. `ipa status --json` bleibt unverändert ohne Hülle. Pfade absolut mit `/`. Die Ausgabe wird nicht zur Laufzeit gegen das Schema geprüft, weil ein Fehler nach einer ausgeführten Aktion irreführend wäre; die Tests prüfen sie. | §6.5, §6.7, §8.4; Paket 09 §4.1 |
 | 2026-11-25 | 09 | `ipa schedule --os` war mit `requiredOption` definiert. Commander prüft die Pflichtoption eines Elternbefehls auch beim Aufruf eines Unterbefehls, sodass `ipa schedule status` „Die Option '--os' ist erforderlich“ meldete. | `--os` ist eine gewöhnliche Option und wird in der Aktion geprüft. Meldung (`Fehler: Die Option '--os <windows\|cron>' ist erforderlich`), Reihenfolge der Prüfungen und Exit-Code 2 sind unverändert; die Tests aus Paket 08 laufen ohne Änderung. | §6.3; Paket 08 §4 |
@@ -1670,3 +1676,4 @@ Die Einträge entstehen während der Umsetzung. Jeder Eintrag nennt Datum, Paket
 | 2026-11-25 | 09 | Zeitplan-Verwaltung: Offen sind das Erkennen einer fehlenden Aufgabe, der Vergleich mit der Konfiguration, die Kodierung der Ausgabe von `schtasks` und das Format von nächstem und letztem Lauf. Auf dem Entwicklungsrechner (Windows 11, deutsche Anzeige, Codepage 850) wurde dazu einmal lesend die Ausgabe von `schtasks /Query` für eine vorhandene Systemaufgabe betrachtet; die Aufgabenplanung wurde dabei nicht verändert. | Die Ausgabe liegt in der OEM-Codepage; `/XML` trägt trotz der Deklaration `UTF-16` einzelne Bytes. Der Runner liest sie als `latin1` und ersetzt alles ausser druckbarem ASCII durch `?`, der Vergleich von Pfaden tut dasselbe mit beiden Seiten. Eine fehlende Aufgabe erkennt `ipa` an der Aufgabenliste (`/Query /FO CSV /NH`), nicht am lokalisierten Text; die Meldung bei einem Fehler ist nur die erste Zeile. „Veraltet“ heisst: Abweichung von dem, was `install` jetzt erzeugen würde (Pfad zu Node, Pfad zu `cli.js`, übrige Argumente, Trigger als Menge von Wochentag, Startzeit und Wiederholung, Zeitlimit); Datum von `StartBoundary` und zusätzliche Eigenschaften zählen nicht. Nächster und letzter Lauf stammen aus `/Query /FO CSV /V /NH` an den festen Spaltenpositionen 3, 6 und 7; das Datum wird für die üblichen Formate ausgewertet, zweideutige Angaben entscheiden Systemsprache und Plausibilität, sonst `null`. `install --update` lässt eine pausierte Aufgabe pausiert. Die XML-Datei für `/Create` liegt kurz unter `<os.tmpdir()>/ipa-assistant/schedule/`. Ein Fehler von `schtasks` bei einer Änderung ist Exit-Code 1, bei `status` der Zustand `error` mit Exit-Code 0. | §6.3, §6.7, §14.1; Paket 09 §4.3 |
 | 2026-11-25 | 09 | Läufeplan: „Läufe pro Arbeitstag“ und die Obergrenze der Claude-Aufrufe brauchen eine Regel für Zusatzläufe ausserhalb des Fensters und für einen Lauf genau auf `windowEnd`. | Gezählt werden die Startzeiten im Fenster; Zusatzläufe ausserhalb stehen in `skippedRunTimes`, weil `capture --scheduled` sie überspringt. Ein Lauf genau auf `windowEnd` zählt vorsichtig mit (`includesWindowEndRun`), weil die Aufgabenplanung ihn nicht beobachtet auslöst (Paket 08). Mit den Standardwerten: 7 Läufe, höchstens 35 Aufrufe pro Arbeitstag. | §6.7; Paket 09 §4.3 |
 | 2026-11-25 | 09 | Tests dürfen die echte Aufgabenplanung nie berühren. | `schtasks` läuft über `SchtasksRunner`, den `main(argv, io, deps)` entgegennimmt; Tests übergeben eine Nachbildung und rufen `main` im selben Prozess auf. Der echte Runner wird nur mit einem Ersatzprogramm geprüft. `CliDeps.beforeConfigWrite` ist ein Test-Hook wie die Hooks in §10, keine Umgebungsvariable. Angepasst: die Liste der Befehle in `test/cli/main.test.ts` und die Liste der Schemas in `test/core/schemas.test.ts`. Die Prüfung an der echten Aufgabenplanung bleibt offen und ist Aufgabe des Benutzers (AK-09-17, zusammen mit AK-08-07). | §10, §16.2; Paket 09 §8 |
+| 2026-12-28 | 07 (Nachtrag) | **Benutzerwunsch gemeinsames Tagesjournal:** Die IPA findet in zwei Repositories statt; §1.3 schloss mehrere Repositories pro Aufruf aus. Snapshot-IDs sind nur innerhalb eines Arbeitsbereichs eindeutig. | D-29: `journal.repositories`, Präfix `<label>/` für Snapshot-Referenzen, `journal@3`, `journal-output@2`. Ohne Eintrag bleiben Eingabe und Entwurf bis auf die Versionen unverändert. Tests in `test/journal/journal-repositories.test.ts`; mit echtem Claude nicht geprüft. | §1.3, §3.2, §7.1, §7.2, §9.10, §13.5 |

@@ -1,10 +1,12 @@
 /**
  * Input of a journal run (spec.md §9.10, package 07 §4). It is built from snapshots, analyses, notes
  * and context only; earlier journal drafts and `journal/final/` are never read (I-09, I-10). Everything
- * that reaches Claude passes the content check again (I-05).
+ * that reaches Claude passes the content check again (I-05). With `journal.repositories` the days of several
+ * workspaces are collected one by one and then joined with a repository prefix (D-29).
  */
+import path from 'node:path';
 import { readAnalysisRecord } from '../analysis/files.js';
-import { emptySummary, noteSha256, readContext, readSnapshotText } from '../analysis/input.js';
+import { contextId, emptySummary, noteSha256, readContext, readSnapshotText } from '../analysis/input.js';
 import { noteSecretHits } from '../analysis/note-secrets.js';
 import { analysisStatus } from '../analysis/status.js';
 import type { AnalysisOutput } from '../analysis/types.js';
@@ -21,6 +23,7 @@ import { createSecretScanner, type SecretScanner } from '../filter/secret-scanne
 import { NOTES_FOLDER, readNotes } from '../notes/store.js';
 import type { Note } from '../notes/types.js';
 import { dayAttribution, dayOfTimestamp, touchesDay } from './day.js';
+import { type JournalRepository, resolveJournalRepositories } from './repositories.js';
 import { buildTimeSummary } from './time-summary.js';
 import {
   type DerivedAnalysis,
@@ -279,9 +282,36 @@ async function collectNotes(collected: Collected): Promise<DayNotes> {
   return { notes, timeNotes: all, withheldIds };
 }
 
-/** spec.md §9.10 and package 07 §4. `day` must be a valid `YYYY-MM-DD`. */
-export async function buildJournalInput(ctx: WorkspaceContext, day: string): Promise<JournalInputBuild> {
-  if (!isValidDay(day)) throw new RangeError(`Ungültiger Tag: ${day}`);
+interface RepositoryDay {
+  collected: Collected;
+  notes: DayNotes;
+}
+
+/** Context files of all repositories with IDs that are unique in the journal. */
+class JournalContexts {
+  readonly entries: JournalContext[] = [];
+  private offset = 0;
+
+  /** Returns the files under their configured paths, so that `derivedOf` finds the ones an analysis used. */
+  add(read: readonly JournalContext[], repository: JournalRepository): JournalContext[] {
+    const known = [...this.entries];
+    const result = read.map((entry) => {
+      // The same file configured in several repositories is sent once.
+      const same = known.find((other) => other.sha256 === entry.sha256);
+      if (same !== undefined) return { ...entry, id: same.id };
+      const own = { ...entry, id: contextId(this.offset + Number(entry.id.slice(1)) - 1) };
+      const shown = repository.label === null || path.isAbsolute(entry.path) ? entry.path : `${repository.label}/${entry.path}`;
+      this.entries.push({ ...own, path: shown });
+      return own;
+    });
+    this.offset += repository.ctx.config.context.files.length;
+    return result;
+  }
+}
+
+/** Everything one workspace knows about the day, with its own references such as `S000004:E001`. */
+async function collectDay(repository: JournalRepository, day: string, contexts: JournalContexts): Promise<RepositoryDay> {
+  const { ctx } = repository;
   const timezone = ctx.config.timezone;
   const collected: Collected = {
     ctx,
@@ -297,8 +327,7 @@ export async function buildJournalInput(ctx: WorkspaceContext, day: string): Pro
   };
 
   const summary = emptySummary();
-  const context = await readContext(ctx, collected.scanner, summary, (message) => collected.warnings.push(message));
-  for (const entry of context) addSource(collected, { ref: entry.id, kind: 'context', path: entry.path, snapshotId: null, sha256: entry.sha256 });
+  const context = contexts.add(await readContext(ctx, collected.scanner, summary, (message) => collected.warnings.push(message)), repository);
 
   let touched = 0;
   for (const snapshotId of await listSnapshots(ctx)) {
@@ -322,7 +351,7 @@ export async function buildJournalInput(ctx: WorkspaceContext, day: string): Pro
         `${unchangedRuns === 0 ? '.' : `; ${unchangedRuns} Aufnahmelauf/-läufe ohne neue Arbeit.`}`,
     });
   }
-  const dayNotes = await collectNotes(collected);
+  const notes = await collectNotes(collected);
   if (summary.withheld > 0) {
     collected.openItems.gaps.push({
       snapshotId: null,
@@ -330,25 +359,101 @@ export async function buildJournalInput(ctx: WorkspaceContext, day: string): Pro
       detail: `${summary.withheld} Kontextdatei(en) wegen Secret-Verdacht zurückgehalten; offene Prüfung (Hinweis auf stderr nennt Datei, Detektor und Zeile).`,
     });
   }
+  return { collected, notes };
+}
+
+/** Snapshot IDs repeat across workspaces, so every snapshot reference gets the prefix of its repository. */
+function withLabel({ collected, notes }: RepositoryDay, label: string): RepositoryDay {
+  const ref = (id: string): string => (id.startsWith('S') ? `${label}/${id}` : id);
+  const cited = <T extends { evidence: string[] }>(item: T): T => ({ ...item, evidence: item.evidence.map(ref) });
+  const derived = (analysis: DerivedAnalysis): DerivedAnalysis => ({
+    summary: cited(analysis.summary),
+    implemented: analysis.implemented.map(cited),
+    decisions: analysis.decisions.map(cited),
+    problems: analysis.problems.map(cited),
+    tests: analysis.tests.map(cited),
+    contradictions: analysis.contradictions.map(cited),
+    unknowns: analysis.unknowns,
+  });
+  const note = (entry: Note): Note => ({ ...entry, refs: entry.refs.map(ref) });
+  return {
+    collected: {
+      ...collected,
+      analyses: collected.analyses.map((entry) => ({
+        ...entry,
+        snapshotId: ref(entry.snapshotId),
+        derived: entry.derived === null ? null : derived(entry.derived),
+        statusChanges: entry.statusChanges.map((change) => ({ ...change, previousEvidence: change.previousEvidence.map(ref) })),
+      })),
+      evidence: collected.evidence.map((entry) => ({ ...entry, ref: ref(entry.ref), snapshotId: ref(entry.snapshotId) })),
+      commits: collected.commits.map((entry) => ({
+        ...entry,
+        snapshotId: ref(entry.snapshotId),
+        messageRef: entry.messageRef === null ? null : ref(entry.messageRef),
+      })),
+      allowed: collected.allowed.map(ref),
+      openItems: {
+        analyses: collected.openItems.analyses.map((item) => ({ ...item, snapshotId: ref(item.snapshotId) })),
+        gaps: collected.openItems.gaps.map((gap) =>
+          gap.snapshotId === null ? { ...gap, detail: `${label}: ${gap.detail}` } : { ...gap, snapshotId: ref(gap.snapshotId) },
+        ),
+      },
+      sources: new Map(
+        [...collected.sources.values()].map((source) => [
+          ref(source.ref),
+          { ...source, ref: ref(source.ref), snapshotId: source.snapshotId === null ? null : ref(source.snapshotId) },
+        ]),
+      ),
+      warnings: collected.warnings.map((message) => `${label}: ${message}`),
+    },
+    notes: { ...notes, notes: notes.notes.map(note), timeNotes: notes.timeNotes.map(note) },
+  };
+}
+
+/** Notes of one workspace are already in this order. */
+function byTime(notes: readonly Note[]): Note[] {
+  return [...notes].sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
+}
+
+/** spec.md §9.10 and package 07 §4. `day` must be a valid `YYYY-MM-DD`. */
+export async function buildJournalInput(ctx: WorkspaceContext, day: string): Promise<JournalInputBuild> {
+  if (!isValidDay(day)) throw new RangeError(`Ungültiger Tag: ${day}`);
+  const repositories = await resolveJournalRepositories(ctx);
+  const contexts = new JournalContexts();
+  const days: RepositoryDay[] = [];
+  for (const repository of repositories) {
+    const collectedDay = await collectDay(repository, day, contexts);
+    days.push(repository.label === null ? collectedDay : withLabel(collectedDay, repository.label));
+  }
+
+  const parts = days.map((entry) => entry.collected);
+  const notes = byTime(days.flatMap((entry) => entry.notes.notes));
+  const timeNotes = byTime(days.flatMap((entry) => entry.notes.timeNotes));
+  const withheldIds = new Set(days.flatMap((entry) => [...entry.notes.withheldIds]));
+  const sources = new Map(parts.flatMap((part) => [...part.sources]));
+  for (const entry of contexts.entries) sources.set(entry.id, { ref: entry.id, kind: 'context', path: entry.path, snapshotId: null, sha256: entry.sha256 });
 
   const input: JournalInput = {
     schemaVersion: 1,
     purpose: 'journal',
     promptVersion: PROMPT_VERSION,
     day,
-    timezone,
-    analyses: collected.analyses,
-    evidence: collected.evidence,
-    commits: collected.commits,
-    notes: dayNotes.notes,
-    context,
-    timeSummary: buildTimeSummary(dayNotes.timeNotes, dayNotes.withheldIds),
-    openItems: collected.openItems,
-    allowedEvidenceIds: [...collected.allowed, ...dayNotes.notes.map((note) => note.id), ...context.map((entry) => entry.id)],
+    timezone: ctx.config.timezone,
+    ...(repositories.length === 1
+      ? {}
+      : { repositories: repositories.map((entry) => ({ label: entry.label ?? entry.ctx.repositoryId, repositoryId: entry.ctx.repositoryId })) }),
+    analyses: parts.flatMap((part) => part.analyses),
+    evidence: parts.flatMap((part) => part.evidence),
+    commits: parts.flatMap((part) => part.commits),
+    notes,
+    context: contexts.entries,
+    timeSummary: buildTimeSummary(timeNotes, withheldIds),
+    openItems: { analyses: parts.flatMap((part) => part.openItems.analyses), gaps: parts.flatMap((part) => part.openItems.gaps) },
+    allowedEvidenceIds: [...parts.flatMap((part) => part.allowed), ...notes.map((note) => note.id), ...contexts.entries.map((entry) => entry.id)],
   };
   const result = validate('journal-input', input);
   if (!result.ok) {
     throw new IpaError('record_invalid', EXIT.internal, `Interner Fehler: Die Journal-Eingabe für ${day} ist ungültig: ${formatIssues(result.issues)}`);
   }
-  return { input, sources: collected.sources, warnings: collected.warnings };
+  return { input, sources, warnings: parts.flatMap((part) => part.warnings) };
 }

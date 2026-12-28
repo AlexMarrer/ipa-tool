@@ -242,6 +242,20 @@ describe('--json der Aktionsbefehle (Paket 09 §4.1)', () => {
     expect(badDay).toMatchObject({ result: null, errors: [{ code: 'day_invalid' }] });
   });
 
+  it('journal über zwei Repositories nennt offene Analysen mit Präfix und entspricht dem Schema (D-29)', async () => {
+    const dataDir = await createTempDataRoot();
+    const main = await createTempRepo({ name: 'api' });
+    const other = await createTempRepo({ name: 'web' });
+    for (const repo of [main, other]) expect((await runCli(['init'], { dataDir, repo: repo.root })).exitCode).toBe(0);
+    const set = await runCli(['config', 'set', `journal.repositories=${JSON.stringify([other.root])}`], { dataDir, repo: main.root });
+    expect(set.exitCode, set.stderr).toBe(0);
+    await other.write('b.txt', 'neu\n');
+    expect((await runCli(['capture', '--no-analysis'], { dataDir, repo: other.root })).exitCode).toBe(0);
+
+    const envelope = envelopeOf('journal', await runCli(['journal', '--no-ai', '--json'], { dataDir, repo: main.root }), 0);
+    expect(envelope.result).toMatchObject({ openItems: { analyses: [{ snapshotId: 'web/S000002', status: 'pending' }] } });
+  });
+
   it('journal nennt in den Lücken nie den Grund eines neuen Ausgangspunkts (Nacharbeit nach der Review)', async () => {
     const env = await pipelineRepo();
     await withChange(env);

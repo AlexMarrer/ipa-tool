@@ -351,6 +351,7 @@ function header(input: JournalInput, record: JournalRecord): string[] {
     const reason = record.provenance.reason === 'requested' ? 'ohne KI (--no-ai)' : 'ohne KI (keine Snapshots und keine verwendbaren Notizen)';
     lines.push(`- Modus: ${reason}`, '- Modelle: keine (ohne KI)', '- Prompt-Version: keine (ohne KI)');
   }
+  if (input.repositories !== undefined) lines.push(`- Repositories: ${input.repositories.map((entry) => entry.label).join(', ')}`);
   lines.push(`- Snapshots: ${snapshots}`, `- Notizen des Tages: ${input.notes.length}`);
   if (record.mode === 'no_ai' && record.provenance.reason === 'no_data') {
     lines.push(`- ${NO_EVIDENCE[0]!.toUpperCase()}${NO_EVIDENCE.slice(1)}: Zu diesem Tag gibt es weder Snapshots noch verwendbare Notizen.`);

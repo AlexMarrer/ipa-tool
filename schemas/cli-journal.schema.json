@@ -194,7 +194,7 @@
                 "properties": {
                   "snapshotId": {
                     "type": "string",
-                    "pattern": "^S[0-9]{6}$"
+                    "pattern": "^([a-z0-9-]{1,39}/)?S[0-9]{6}$"
                   },
                   "status": {
                     "type": "string",
@@ -227,7 +227,7 @@
                       },
                       {
                         "type": "string",
-                        "pattern": "^S[0-9]{6}$"
+                        "pattern": "^([a-z0-9-]{1,39}/)?S[0-9]{6}$"
                       }
                     ]
                   },

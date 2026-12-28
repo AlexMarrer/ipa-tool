@@ -168,6 +168,7 @@ describe('ensureClaudeReady für die Pakete 06 und 07', () => {
 
   it('prüft erneut, wenn ein neu konfiguriertes Modell --model verlangt', async () => {
     const p = await prepare();
+    await useFakeClaude(p.workspace, { model: null });
     const env = (await fakeClaudeEnv('ok', { FAKE_CLAUDE_UNSUPPORTED: '--model' })).env;
     expect((await runCli(['doctor'], { dataDir: p.dataDir, repo: p.repo.root, env })).exitCode).toBe(0);
     await useFakeClaude(p.workspace, { model: 'sonnet' });

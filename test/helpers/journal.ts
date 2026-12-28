@@ -33,6 +33,8 @@ export function clockAt(at: string): { now: () => Date } {
 
 export interface JournalRepoOptions {
   files?: Record<string, string>;
+  /** Shared data root, for a journal across several repositories. */
+  dataDir?: string;
   /** `--workspace` of `init`. */
   workspace?: string;
   claude?: Partial<Config['claude']>;
@@ -61,7 +63,7 @@ async function markFakeClaudeReady(workspace: string): Promise<void> {
 /** Initialised repository whose baseline was captured at `at`; Claude is the fake CLI. */
 export async function journalRepo(at: string, options: JournalRepoOptions = {}): Promise<PipelineEnv> {
   const repo = await createTempRepo({ files: options.files ?? { 'a.txt': 'eins\n' } });
-  const dataDir = await createTempDataRoot();
+  const dataDir = options.dataDir ?? (await createTempDataRoot());
   await options.prepare?.(repo);
   const result = await initializeWorkspace({
     repo: repo.root,

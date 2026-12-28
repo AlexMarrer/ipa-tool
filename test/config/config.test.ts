@@ -105,7 +105,7 @@ describe('Zuweisungen (AK-09-08)', () => {
   it('liest Werte unter einem Pfad und lehnt unbekannte ab', () => {
     expect(readPath(base(), 'claude.maxAnalysesPerRun')).toBe(5);
     expect(readPath(base(), 'schedule.workdays')).toEqual(['mon', 'tue', 'wed', 'thu', 'fri']);
-    expect(readPath(base(), 'claude.model')).toBeNull();
+    expect(readPath(base(), 'claude.model')).toBe('claude-sonnet-5-5');
     for (const bad of ['gibt.es.nicht', 'claude.toString', 'schedule.workdays.0', '', 'a b']) expect(() => readPath(base(), bad), bad).toThrow(IpaError);
   });
 });

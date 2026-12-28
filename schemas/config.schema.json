@@ -95,6 +95,14 @@
         "files": { "type": "array", "items": { "$ref": "#/definitions/nonEmptyString" } }
       }
     },
+    "journal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repositories"],
+      "properties": {
+        "repositories": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/nonEmptyString" } }
+      }
+    },
     "testReports": {
       "type": "array",
       "items": {

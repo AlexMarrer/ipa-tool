@@ -85,9 +85,16 @@ describe('Validator der Journal-Ausgabe (spec.md §15, AK-07-08)', () => {
     expect(planOnly).toEqual({
       ok: false,
       errorCode: 'rule_violation',
-      errors: ['done[0]: weder Snapshot-Beleg mit Inhalt noch Notiz vom Typ activity, general oder problem (R-06)'],
+      errors: [`done[0]: weder Snapshot-Beleg mit Inhalt noch Notiz vom Typ activity, general oder problem (R-06); zitiert: ${NOTE.plan} (Notiz plan), C01`],
     });
     expect(check({ done: [{ text: 'Erkenntnis', evidence: [NOTE.insight] }] })).toMatchObject({ ok: false, errorCode: 'rule_violation' });
+    // A decision note belongs in `decisions`; the message names the type of the cited note and a unit without content.
+    expect(check({ done: [{ text: 'Entscheidung festgehalten', evidence: [NOTE.decision] }] })).toMatchObject({
+      errors: [expect.stringContaining(`zitiert: ${NOTE.decision} (Notiz decision)`)],
+    });
+    expect(check({ done: [{ text: 'Bild ersetzt', evidence: ['S000002:E005'] }] })).toMatchObject({
+      errors: [expect.stringContaining('zitiert: S000002:E005 (state_delta, ohne Inhalt)')],
+    });
     expect(check({ done: [{ text: 'Konfiguration geändert', evidence: ['S000002:E004'] }] })).toMatchObject({ ok: false, errorCode: 'rule_violation' });
     expect(check({ done: [{ text: 'Bild ersetzt', evidence: ['S000002:E005'] }] })).toMatchObject({ ok: false, errorCode: 'rule_violation' });
     for (const ref of [NOTE.activity, NOTE.general, NOTE.problem, 'S000002:E003', 'S000002:E001']) {

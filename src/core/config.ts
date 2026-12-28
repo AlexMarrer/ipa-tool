@@ -43,6 +43,8 @@ export interface Config {
     maxRunSeconds: number;
   };
   context: { files: string[] };
+  /** Further repositories whose day `ipa journal` includes (D-29); missing in older workspaces. */
+  journal?: { repositories: string[] };
   testReports: { path: string; label: string }[];
   claude: {
     command: string[];
@@ -111,10 +113,11 @@ export function createDefaultConfig(args: { repositoryId: string; repoPath: stri
       maxRunSeconds: 1800,
     },
     context: { files: [] },
+    journal: { repositories: [] },
     testReports: [],
     claude: {
       command: ['claude'],
-      model: null,
+      model: 'claude-sonnet-5-5',
       timeoutSeconds: 600,
       maxTurns: 5,
       maxAttemptsPerSnapshot: 3,

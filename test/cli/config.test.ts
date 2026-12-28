@@ -62,7 +62,7 @@ describe('ipa config get (AK-09-06)', () => {
 
     const value = await config(env, ['get', 'schedule.workdays']);
     expect(JSON.parse(value.stdout)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri']);
-    expect((await config(env, ['get', 'claude.model'])).stdout).toBe('null\n');
+    expect((await config(env, ['get', 'claude.model'])).stdout).toBe('"claude-sonnet-5-5"\n');
     expect((await config(env, ['get', 'claude.maxAnalysesPerRun'])).stdout).toBe('5\n');
   });
 

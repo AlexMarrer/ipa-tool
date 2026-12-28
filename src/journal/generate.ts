@@ -106,6 +106,7 @@ export function buildJournalRecord(args: RecordArgs): JournalRecord {
     day: input.day,
     runId: args.runId,
     generatedAt: args.generatedAt,
+    ...(input.repositories === undefined ? {} : { repositories: input.repositories }),
     ...args.content,
     timeSummary: input.timeSummary,
     openItems: input.openItems,
